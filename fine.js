@@ -1,4 +1,4 @@
-import {regularize} from './geometry.js?v=5'
+import {regularize} from './geometry.js?v=6'
 import {flatInks} from './shading.js'
 import {init,potrace} from './trace.mjs'
 import {palette,nearest,distance} from './worker.js?v=2'
@@ -54,9 +54,11 @@ function raster(field,w,h,s,cut,mask){
   }
  }
 }
-self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true,round=true}})=>{
+self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true,round=true,rebuild=true}})=>{
 try{
  await init()
+ const restore=rebuild?(await import("./typography.js?v=6")).restore:null
+ let rebuilt=0
  const {width:w,height:h,data:d}=img,L=w*h
  const flat=uniform&&flatInks(d,w,h,n)
  let C=mono?[[0,0,0]]:flat?.inks||inks(d,w,h,n)
@@ -107,12 +109,16 @@ try{
    let svg=await potrace({width:w*s,height:h*s,data:mask},{extractcolors:false,turdsize:Math.round(noise*s*s),alphamax:smooth*.0134,opticurve:1,opttolerance:.015+(100-detail)*.008})
    paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1])
   }
-  if((straight||round)&&k!==bg)paths=paths.map(p=>regularize(p,10*s,straight,round,smooth))
+  if(k!==bg){
+   const clean=restore?.(paths,10*s,w,h)||new Map()
+   rebuilt+=clean.size
+   paths=paths.map((p,i)=>clean.get(i)||((straight||round)?regularize(p,10*s,straight,round,smooth):p))
+  }
   if(paths.length){
    const layer={paths,color:'#'+C[k].slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')}
    k===bg?layers.unshift(layer):layers.push(layer)
   }
  }
- postMessage({layers,s})
+ postMessage({layers,s,rebuilt})
 }catch(e){postMessage({error:String(e)})}
 }

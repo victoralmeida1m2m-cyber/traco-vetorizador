@@ -1,6 +1,6 @@
 // Potrace emits closed paths with relative moves, lines and cubic curves.
 // Work in its original coordinate system, including compound counters.
-function contours(path){
+export function contours(path){
  const tokens=path.match(/[a-z]|-?\d+(?:\.\d+)?/ig),rings=[]
  let x=0,y=0,cmd,i=0,ring
  const num=()=>+tokens[i++]
@@ -112,7 +112,7 @@ function sample(P,n){
  }
  return out
 }
-function bounds(P){
+export function bounds(P){
  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1])
  const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...ys),t=Math.max(...ys)
  return [(l+r)/2,(b+t)/2,(r-l)/2,(t-b)/2]

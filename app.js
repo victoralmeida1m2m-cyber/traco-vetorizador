@@ -54,16 +54,22 @@ function load(name){
  zoom=1;split=.5;layout();queue()
 }
 function queue(){
- clearTimeout(timer);worker?.terminate();save.disabled=true;el('status').textContent='Vetorizando…'
+ clearTimeout(timer);worker?.terminate();worker=null;save.disabled=true;
+ el('details').textContent='Analisando…'
+ el('stats').textContent=''
+ result.replaceChildren();layers=[];el('swatches').replaceChildren()
+ el('status').textContent='Vetorizando…'
  for(let r of document.querySelectorAll('[type=range]')){
  r.style.setProperty('--pos',(r.value-r.min)/(r.max-r.min)*100+'%')
  r.previousElementSibling.lastElementChild.textContent=r.value+(['detail','smooth'].includes(r.id)?'%':r.id==='noise'?' px²':'')
  }
  timer=setTimeout(()=>{
- worker=new Worker(fine?'fine.js?v=5':'worker.js',{type:'module'})
+ const current=worker=new Worker(fine?'fine.js?v=6':'worker.js',{type:'module'})
  worker.onerror=fail
  worker.onmessage=({data})=>{
- worker.terminate()
+ if(current!==worker)return
+ current.terminate()
+ el('details').textContent=!el('rebuild').checked?'Reconstrução desligada':data.rebuilt?data.rebuilt+' contornos reconstruídos':'Sem correspondência segura. Traçado mantido.'
  if(data.error)return fail()
  sub=data.s||1;layers=data.layers;el('swatches').replaceChildren()
  layers.forEach(l=>{
@@ -71,12 +77,12 @@ function queue(){
  })
  draw();save.disabled=!layers.length;el('status').textContent=layers.length?'Vetor pronto':'Sem formas • ajuste os controles'
  }
- let img=ctx.getImageData(0,0,c.width,c.height),config={img,round:el('round').checked,straight:el('straight').checked,uniform:el('uniform').checked,mono,inv:el('inv').checked,remove:el('remove').checked}
+ let img=ctx.getImageData(0,0,c.width,c.height),config={img,rebuild:el("rebuild").checked,round:el('round').checked,straight:el('straight').checked,uniform:el('uniform').checked,mono,inv:el('inv').checked,remove:el('remove').checked}
  document.querySelectorAll('[type=range]').forEach(r=>config[r.id]=+r.value)
  worker.postMessage(config,[img.data.buffer])
  },150)
 }
-function fail(){el('status').textContent='Falha ao vetorizar';message('Tente reduzir a imagem ou a quantidade de cores.')}
+function fail(){el('details').textContent='Processamento interrompido.';el('status').textContent='Falha ao vetorizar';message('Tente reduzir a imagem ou a quantidade de cores.')}
 function svg(out=false){
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+c.width+'" height="'+c.height+'" viewBox="0 0 '+c.width+' '+c.height+'"><g transform="translate(0 '+c.height+') scale('+(.1/sub)+' '+(-.1/sub)+')" fill-rule="evenodd">'+layers.map(l=>'<g '+(out?'fill="none" stroke="#5737cd" stroke-width="'+(5*sub)+'"':'fill="'+l.color+'"')+'>'+l.paths.map(d=>'<path d="'+d+'"/>').join('')+'</g>').join('')+'</g></svg>'
 }
@@ -108,7 +114,7 @@ window.onresize=layout;demo();document.fonts.ready.then(layout)
 
 tabs('profiles',i=>{
  fine=!i
- el('thickness').hidden=!fine
+ el("restorePanel").hidden=!fine;el("thickness").hidden=!fine
  el('hint').textContent=fine?'Preserva traços finos, acentos e vazados.':'Suaviza detalhes e reduz pontos isolados.'
  for(let [id,value] of Object.entries(fine?{detail:96,smooth:66,noise:0,threshold:128,weight:0}:{detail:85,smooth:72,noise:3,threshold:150}))el(id).value=value
  queue()
