@@ -98,10 +98,127 @@ function polygon(P,unit,ratio){
  }
  return 'M'+points.map(p=>p.join(' ')).join('L')+'Z'
 }
-export function regularize(path,unit){
+// Sample uniformly by distance, so dense clusters of nodes have no extra weight.
+function sample(P,n){
+ let D=[0]
+ for(let i=0;i<P.length;i++)D.push(D[i]+length(P[i],P[(i+1)%P.length]))
+ const total=D[P.length],out=[]
+ if(!total)return []
+ for(let i=0,k=0;i<n;i++){
+  const s=total*i/n
+  while(k<P.length-1&&D[k+1]<=s)k++
+  const f=(s-D[k])/(D[k+1]-D[k]||1)
+  out.push(P[k].map((v,j)=>v+(P[(k+1)%P.length][j]-v)*f))
+ }
+ return out
+}
+function bounds(P){
+ const xs=P.map(p=>p[0]),ys=P.map(p=>p[1])
+ const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...ys),t=Math.max(...ys)
+ return [(l+r)/2,(b+t)/2,(r-l)/2,(t-b)/2]
+}
+const pair=(x,y)=>[x,y].map(v=>Math.round(v*100)/100).join(' ')
+// Test both rings before replacing either. Rounded rectangles, triangles,
+// bowls with stems and non-concentric openings must not turn into O's.
+function oval(P,unit){
+ const [x,y,a,b]=bounds(P)
+ if(Math.min(a,b)<unit*1.45||Math.max(a/b,b/a)>5)return
+ const S=sample(P,128)
+ if(!S.length)return
+ let best
+ for(const n of [2,2.15,2.3,2.45,2.6]){
+  let sum=0,worst=0
+  for(const [u,v] of S){
+   const err=Math.abs((Math.abs((u-x)/a)**n+Math.abs((v-y)/b)**n)**(1/n)-1)
+   sum+=err*err;worst=Math.max(worst,err)
+  }
+  const rms=Math.sqrt(sum/S.length)
+  if(!best||best.rms>rms)best={rms,worst,n}
+ }
+ if(best.rms>.071||best.worst>.21)return
+ const k=(Math.pow(.5,1/best.n)-.5)/.375
+ let path='M'+pair(x+a,y)
+ for(let i=0;i<4;i++){
+  const u=[1,0,-1,0][i],v=[0,1,0,-1][i]
+  path+='C'+pair(x+a*(u-k*v),y+b*(v+k*u))+' '+pair(x+a*(k*u-v),y+b*(k*v+u))+' '+pair(x-a*v,y+b*u)
+ }
+ return {x,y,a,b,path:path+'Z'}
+}
+function roundLetter(rings,unit){
+ if(rings.length!==2)return
+ const A=oval(rings[0],unit),B=oval(rings[1],unit)
+ if(!A||!B||A.a<4*unit||A.b<4*unit)return
+ if(Math.abs(A.x-B.x)>A.a*.1||Math.abs(A.y-B.y)>A.b*.1)return
+ if(B.a>A.a*.88||B.b>A.b*.9)return
+ return A.path+B.path
+}
+// Smooth small steps using a symmetric filter along the contour. Keep
+// corners and skip tiny glyphs. Reconstruct each span with shared tangents.
+function polish(P,unit,amount,inner){
+ const [,,a,b]=bounds(P),size=2*Math.max(a,b)
+ if(size<unit*(inner?9:32)||Math.min(a,b)<2*unit)return
+ let perimeter=0
+ for(let i=0;i<P.length;i++)perimeter+=length(P[i],P[(i+1)%P.length])
+ const step=Math.max(unit*.75,Math.min(size*.023,unit*5))
+ const n=Math.ceil(perimeter/step)
+ if(n<20||n>1600)return
+ const S=sample(P,n)
+ const get=i=>S[(i+n)%n]
+ const sharp=S.map(([x,y],i)=>{
+  const l=get(i-2),r=get(i+2)
+  return ((x-l[0])*(r[0]-x)+(y-l[1])*(r[1]-y))<.46*length(l,S[i])*length(r,S[i])
+ })
+ const T=S.map((p,i)=>p.map((v,j)=>{
+  if(sharp[i]||sharp[(i+1)%n]||sharp[(i+n-1)%n])return v
+  let value=0,weight=0
+  for(let k=-3;k<=3;k++){
+   let w=[8,6,3,1][Math.abs(k)]
+   value+=get(i+k)[j]*w;weight+=w
+  }
+  return v+Math.min(1,amount/68)*(value/weight-v)
+ }))
+ // Fit longer cubic spans when every intermediate sample stays close.
+ const at=i=>T[(i+n)%n]
+ let out='M'+pair(...T[0])
+ const tol=Math.min(unit*.57,step*.18)
+ function span(i,j){
+  const a=at(i),b=at(j),count=j-i
+  const h=(k,dir)=>at(k).map((v,c)=>{
+   if(sharp[k%n])return v+(at(k+dir)[c]-v)*count/3
+   return v+dir*(at(k+1)[c]-at(k-1)[c])*count/6
+  })
+  const u=h(i,1),v=h(j,-1)
+  let max=tol,idx=-1,line=true
+  for(let k=i+1;k<j;k++){
+   const t=(k-i)/count,s=1-t,p=at(k)
+   if(length(p,a.map((x,c)=>s*x+t*b[c]))>tol*.6)line=false
+   const err=length(p,a.map((x,c)=>s**3*x+3*s*s*t*u[c]+3*s*t*t*v[c]+t**3*b[c]))
+   if(err>max){idx=k;max=err}
+  }
+  if(count>1&&line){out+='L'+pair(...b);return}
+  if(idx>0){const mid=Math.floor((i+j)/2);span(i,mid);span(mid,j);return}
+  out+='C'+pair(...u)+' '+pair(...v)+' '+pair(...b)
+ }
+ for(let i=0,j=1;j<=n;j++){
+  if(j===n||sharp[j]||j-i>=24){span(i,j);i=j}
+ }
+ return out+'Z'
+}
+export function regularize(path,unit,straight=true,round=true,smooth=66){
  if(path.length>70000)return path
  const rings=contours(path)
- if(!rings.length)return path
- const result=rings.map(P=>polygon(P,unit,.026)||polygon(P,unit,.044)||polygon(P,unit,.061))
- return result.every(Boolean)?result.join(' '):path
+ if(!rings.length||rings.some(p=>p.length<3||p.length>6000))return path
+ if(round){
+  const ovalPath=roundLetter(rings,unit)
+  if(ovalPath)return ovalPath
+ }
+ if(straight){
+  const result=rings.map(P=>polygon(P,unit,.026)||polygon(P,unit,.044)||polygon(P,unit,.061))
+  if(result.every(Boolean))return result.join(' ')
+ }
+ if(round&&smooth>0){
+  const result=rings.map((P,i)=>polish(P,unit,smooth,i>0))
+  if(result.every(Boolean))return result.join(' ')
+ }
+ return path
 }

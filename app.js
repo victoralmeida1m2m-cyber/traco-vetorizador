@@ -60,7 +60,7 @@ function queue(){
  r.previousElementSibling.lastElementChild.textContent=r.value+(['detail','smooth'].includes(r.id)?'%':r.id==='noise'?' px²':'')
  }
  timer=setTimeout(()=>{
- worker=new Worker(fine?'fine.js?v=4':'worker.js',{type:'module'})
+ worker=new Worker(fine?'fine.js?v=5':'worker.js',{type:'module'})
  worker.onerror=fail
  worker.onmessage=({data})=>{
  worker.terminate()
@@ -71,7 +71,7 @@ function queue(){
  })
  draw();save.disabled=!layers.length;el('status').textContent=layers.length?'Vetor pronto':'Sem formas • ajuste os controles'
  }
- let img=ctx.getImageData(0,0,c.width,c.height),config={img,straight:el('straight').checked,uniform:el('uniform').checked,mono,inv:el('inv').checked,remove:el('remove').checked}
+ let img=ctx.getImageData(0,0,c.width,c.height),config={img,round:el('round').checked,straight:el('straight').checked,uniform:el('uniform').checked,mono,inv:el('inv').checked,remove:el('remove').checked}
  document.querySelectorAll('[type=range]').forEach(r=>config[r.id]=+r.value)
  worker.postMessage(config,[img.data.buffer])
  },150)

@@ -1,4 +1,4 @@
-import {regularize} from './geometry.js'
+import {regularize} from './geometry.js?v=5'
 import {flatInks} from './shading.js'
 import {init,potrace} from './trace.mjs'
 import {palette,nearest,distance} from './worker.js?v=2'
@@ -54,7 +54,7 @@ function raster(field,w,h,s,cut,mask){
   }
  }
 }
-self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true}})=>{
+self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true,round=true}})=>{
 try{
  await init()
  const {width:w,height:h,data:d}=img,L=w*h
@@ -107,7 +107,7 @@ try{
    let svg=await potrace({width:w*s,height:h*s,data:mask},{extractcolors:false,turdsize:Math.round(noise*s*s),alphamax:smooth*.0134,opticurve:1,opttolerance:.015+(100-detail)*.008})
    paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1])
   }
-  if(straight&&k!==bg)paths=paths.map(p=>regularize(p,10*s))
+  if((straight||round)&&k!==bg)paths=paths.map(p=>regularize(p,10*s,straight,round,smooth))
   if(paths.length){
    const layer={paths,color:'#'+C[k].slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')}
    k===bg?layers.unshift(layer):layers.push(layer)
