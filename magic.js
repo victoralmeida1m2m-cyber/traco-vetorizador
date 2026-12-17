@@ -1,4 +1,5 @@
 function makeLayers(){
+ let original=false,job=null,lastTap=null
  let stack=null,selected=new Set(),serial=0,undo=[],redo=[],gesture=null,dirty=false,editing=false
  const panel=el('editor'),list=el('stack'),frame=document.createElement('div')
  frame.id='frame';frame.hidden=true
@@ -63,7 +64,7 @@ function makeLayers(){
  function content(parts,out=false){
   return parts.map(p=>{
    const paint=out?'fill="none" stroke="#5737cd" stroke-width="0.5"':'fill="'+p.color+'"'
-   const shape=p.text?'<text x="'+p.rect.x+'" y="'+(p.rect.y+p.rect.h*.81)+'" font-size="'+p.rect.h+'" font-family="'+escape(p.font)+'" font-weight="'+(p.bold?700:400)+'" textLength="'+p.rect.w+'" lengthAdjust="spacingAndGlyphs" xml:space="preserve">'+escape(p.text)+'</text>':
+   const shape=p.image?'<image x="'+p.rect.x+'" y="'+p.rect.y+'" width="'+p.rect.w+'" height="'+p.rect.h+'" href="'+p.image+'" preserveAspectRatio="none" />':p.text?'<text x="'+p.rect.x+'" y="'+(p.rect.y+p.rect.h*.81)+'" font-size="'+p.rect.h+'" font-family="'+escape(p.font)+'" font-weight="'+(p.bold?700:400)+'" textLength="'+p.rect.w+'" lengthAdjust="spacingAndGlyphs" xml:space="preserve">'+escape(p.text)+'</text>':
     '<path transform="translate(0 '+c.height+') scale('+(.1/sub)+' '+(-.1/sub)+')" d="'+p.d+'" '+(out?'stroke-width="'+(5*sub)+'"':'')+'/>'
    return '<g transform="matrix('+p.m.join(' ')+')" '+paint+'>'+shape+'</g>'
   }).join('')
@@ -95,6 +96,7 @@ function makeLayers(){
  }
  function render(scroll=false){
   draw()
+  if(original)el('liveText').disabled=!stack.some(l=>l.parts.some(p=>p.sourceText))
   const set=chosen(),one=set[0],multiple=set.length>1
   el('stats').textContent=stack.filter(l=>!l.hidden).length+' de '+stack.length+' camadas visíveis'
   save.disabled=!stack.some(l=>!l.hidden)
@@ -103,9 +105,11 @@ function makeLayers(){
   el('group').disabled=!multiple
   el('splitGroup').disabled=!set.some(l=>l.parts.length>1)
   if(one){
-   el('paint').value=one.parts[0].color
+   const bitmap=pieces().some(p=>p.image)
+   el('paint').hidden=bitmap
+   el('paint').value=one.parts[0].color||'#000000'
    el('layerName').disabled=multiple;el('layerName').value=multiple?set.length+' selecionadas':one.name
-   el('editText').textContent=!multiple&&one.parts.length===1&&one.parts[0].text?'Editar texto':'Converter em texto editável'
+   el('editText').textContent=!multiple&&one.parts.length===1&&(one.parts[0].text||one.parts[0].sourceText)?'Editar texto':'Converter em texto editável'
    el('raise').disabled=selected.has(stack.at(-1).id)&&!multiple
    el('lower').disabled=stack.indexOf(one)===(stack[0].locked&&stack[0].name==='Fundo'?1:0)&&!multiple
   }
@@ -186,10 +190,11 @@ function makeLayers(){
  async function textDialog(create){
   vector();adding=create
   const ps=create?[]:pieces(),existing=ps.length===1&&ps[0].text?ps[0]:null
-  el('words').value=existing?.text||''
-  el('font').value=existing?.font||'Arial';el('bold').checked=existing?.bold??true
+  el('words').value=existing?.text||ps.filter(p=>p.sourceText).map(p=>p.sourceText).join(' ')
+  el('font').value=existing?.font||'Arial';el('bold').checked=existing?.bold??ps[0]?.bold??true
   el('textHeading').textContent=create?'Adicionar texto':existing?'Editar texto':'Converter em texto'
   el('textNote').textContent=create?'O texto ficará editável no SVG.':existing?'Escolha a fonte e altere o conteúdo.':'Confira a sugestão ou digite o texto. Aplicar substitui as formas selecionadas pela fonte escolhida.'
+  if(ps.some(p=>p.sourceText))el('textNote').textContent='Revise os caracteres reconhecidos. A fonte escolhida substituirá o recorte original.'
   el('textBox').showModal();el('words').focus()
   if(!create&&!existing&&ps.every(p=>p.d)){
    try{
@@ -206,13 +211,14 @@ function makeLayers(){
   const text=el('words').value.trim(),font=el('font').value,bold=el('bold').checked
   if(!text)return el('words').focus()
   const ps=adding?[]:pieces(),prev=ps.length===1&&ps[0].text?ps[0]:null
-  const b=prev?prev.rect:ps.length?bounds(ps):box(0,0,0,c.height*.12)
+  const source=ps.length===1&&ps[0].sourceText?ps[0]:null
+  const b=prev?prev.rect:source?source.rect:ps.length?bounds(ps):box(0,0,0,c.height*.12)
   ctx.save();ctx.font=(bold?'bold ':'')+'100px "'+font+'"'
   let w=ctx.measureText(text).width*b.h/100;ctx.restore()
   if(!adding&&!prev)w=b.w
   w=Math.min(w,c.width)
   const rect=adding?box((c.width-w)/2,(c.height-b.h)/2,w,b.h):box(b.x,b.y,w,b.h)
-  const layer=make([{text,font,bold,rect,color:ps[0]?.color||'#222233',m:prev?.m||identity}],text)
+  const layer=make([{text,font,bold,rect,color:ps[0]?.color||'#222233',m:prev?.m||source?.m||identity}],text)
   remember()
   if(adding){stack.push(layer);selected=new Set([layer.id])}else replace([layer])
   el('textBox').close();render(true)
@@ -221,9 +227,22 @@ function makeLayers(){
   if(!editing||mode!==2||e.button!==0)return false
   const resize=e.target.id==='handle'
   if(!resize){
-   const hit=e.target.closest('[data-layer]'),l=hit&&byId(+hit.dataset.layer)
+   const hit=e.target.closest('[data-layer]')
+   let l=hit&&byId(+hit.dataset.layer)
+   if(original){
+    const box=paper.getBoundingClientRect(),cursor=new DOMPoint((e.clientX-box.left)*c.width/box.width,(e.clientY-box.top)*c.height/box.height)
+    l=stack.slice().reverse().find(item=>!item.locked&&!item.hidden&&item.parts.some(p=>{
+     const q=cursor.matrixTransform(new DOMMatrix(p.m).inverse()),r=p.rect
+     const x=Math.floor(q.x-r.x),y=Math.floor(q.y-r.y)
+     return x>=0&&y>=0&&x<r.w&&y<r.h&&(p.sourceText||!p.alpha||p.alpha[y*r.w+x]>10)
+    }))
+   }
    const add=e.shiftKey||e.ctrlKey||e.metaKey
    if(!l||!selected.has(l.id)||add)pick(l,add)
+   if(l&&!add&&selected.size===1&&lastTap?.id===l.id&&performance.now()-lastTap.time<430&&l.parts.some(p=>p.text||p.sourceText)){
+    lastTap=null;textDialog(false);return true
+   }
+   lastTap=l?{id:l.id,time:performance.now()}:null
    render(true)
    if(!l||l.locked||add||!selected.size)return !!l
   }
@@ -237,7 +256,7 @@ function makeLayers(){
   const g=gesture;if(!g)return false
   const dx=(e.clientX-g.x)*g.k,dy=(e.clientY-g.y)*g.k,b=g.box
   if(!g.moved&&Math.hypot(dx,dy)<2*g.k)return true
-  if(!g.moved){remember();g.moved=true}
+  if(!g.moved){lastTap=null;remember();g.moved=true}
   const scale=Math.max(.05,Math.min(30,1+(dx*b.w+dy*b.h)/(b.w*b.w+b.h*b.h)))
   const t=g.resize?new DOMMatrix().translate(b.x,b.y).scale(scale).translate(-b.x,-b.y):new DOMMatrix().translate(dx,dy)
   apply(g.ps,t,g.old)
@@ -253,30 +272,42 @@ function makeLayers(){
  el('settings').before(release)
  release.onclick=()=>{
   if(!discard())return
-  clear();draw();el('magic').disabled=false;save.disabled=!layers.length
+  clear();if(!layers.length)return queue()
+  draw();el('magic').disabled=false;save.disabled=false
  }
  function show(on){
   release.hidden=on||!dirty
+  el('sourceTools').hidden=on||dirty&&!original
+  el('sourceBar').hidden=!original
+  el('magic').hidden=on||dirty&&original
+  el('heading').textContent=on?(original?'Editar imagem':'Editar vetor'):'Vetorização'
+  el('outline').disabled=original
   el('settings').inert=!on&&dirty
-  editing=on;panel.hidden=!on;el('settings').hidden=on;el('magic').hidden=on
+  editing=on;panel.hidden=!on;el('settings').hidden=on
   stage.classList.toggle('editing',on);position()
  }
  function discard(){return !dirty||confirm('Esta ação refaz o vetor e descarta as edições de camadas. Continuar?')}
  function clear(){
+  job?.abort();job=null;lastTap=null;original=false
+  el('separate').textContent='Camadas mágicas';el('sourceNote').textContent='Separe textos, objetos e fundo da imagem original.'
   stack=null;selected.clear();serial=0;gesture=null;undo=[];redo=[];dirty=false;show(false);el('magic').disabled=true;list.replaceChildren()
  }
  el('magic').onclick=()=>{
+  if(job)return
+  if(original){clear();if(!layers.length)return queue();draw();el('magic').disabled=false}
   if(!stack&&!build())return
-  el('status').textContent='Camadas mágicas'
+  el('guide').textContent='Arraste para mover. Use Shift + clique para selecionar várias camadas.'
+  el('status').textContent='Camadas vetoriais'
   show(true);vector();render()
  }
  el('back').onclick=()=>{
+  if(original)el('separate').textContent='Voltar às camadas mágicas'
   show(false);el('status').textContent='Vetor pronto'
   if(dirty)message('Camadas preservadas. Use Refazer vetorização para liberar os ajustes.')
  }
  // Keep completed edits visible until explicitly retracing.
  for(const event of ['pointerdown','keydown','click'])el('settings').addEventListener(event,e=>{
-  if(stack&&!dirty&&e.target.id!=='grid'&&e.key!=='Tab'){
+  if(!job&&stack&&!dirty&&e.target.id!=='grid'&&e.key!=='Tab'){
    clear();draw();el('magic').disabled=false;save.disabled=!layers.length
   }
  },true)
@@ -291,5 +322,68 @@ function makeLayers(){
   const n=e.shiftKey?10:1
   apply(pieces(),new DOMMatrix().translate(key==='arrowleft'?-n:key==='arrowright'?n:0,key==='arrowup'?-n:key==='arrowdown'?n:0));render()
  })
+ function openOriginal(){
+  original=true;show(true);vector();render()
+  el('guide').textContent='Arraste para mover. Clique duas vezes em um texto para editar.'
+  el('status').textContent='Camadas mágicas'
+  el('outline').classList.remove('active')
+ }
+ const note=el('sourceNote')
+ el('separate').onclick=async()=>{
+  if(original)return openOriginal()
+  if(job){job.abort();job=null;note.textContent='Análise cancelada.';el('separate').textContent='Camadas mágicas';el('settings').inert=false;return}
+  if(dirty&&!discard())return
+  const controller=job=new AbortController()
+  const timeout=setTimeout(()=>{if(job===controller)el('separate').click()},90000)
+  el('separate').textContent='Cancelar análise'
+  el('settings').inert=true
+  try{
+   const {items,warnings}=await separateArtwork(c,m=>{if(job===controller)note.textContent=m},controller.signal)
+   if(job!==controller)return
+   if(!items.length)throw Error('Sem conteúdo')
+   for(const p of items){
+    if(p.locked)continue
+    const img=new Image();img.src=p.image;await img.decode()
+    if(job!==controller)return
+    const tile=document.createElement('canvas');tile.width=p.w;tile.height=p.h
+    const g=tile.getContext('2d');g.drawImage(img,0,0)
+    const rgba=g.getImageData(0,0,p.w,p.h).data
+    p.alpha=Uint8Array.from({length:p.w*p.h},(_,i)=>rgba[4*i+3])
+   }
+   selected.clear();serial=0;undo=[];redo=[];dirty=false
+   stack=items.map(p=>make([{...p,m:identity,rect:box(p.x,p.y,p.w,p.h)}],p.name,!!p.locked))
+   const texts=items.filter(p=>p.sourceText).length
+   el('analysis').textContent=texts+' textos · '+items.filter(p=>!p.sourceText&&!p.locked).length+' objetos. '+warnings.join(' ')
+   el('liveText').disabled=!texts
+   note.textContent='Imagem original separada.'
+   el('outline').classList.remove('active')
+   openOriginal()
+  }catch(e){
+   if(job===controller)note.textContent='Não foi possível separar a imagem. Tente outra imagem ou edite o vetor.'
+  }finally{
+   clearTimeout(timeout)
+   if(job===controller){job=null;el('settings').inert=false;el('separate').textContent='Camadas mágicas'}
+  }
+ }
+ el('liveText').onclick=()=>{
+  const ps=stack.filter(l=>!l.locked).flatMap(l=>l.parts).filter(p=>p.sourceText)
+  if(!ps.length)return
+  remember()
+  for(const p of ps){
+   p.text=p.sourceText;p.font='Arial';delete p.image;delete p.alpha;delete p.sourceText
+  }
+  render();message('Revise a leitura e as fontes. Ctrl + Z restaura a aparência original.')
+ }
+ el('png').onclick=async()=>{
+  const url=URL.createObjectURL(new Blob([svg()],{type:'image/svg+xml'}))
+  try{
+   const image=new Image();image.src=url;await image.decode()
+   const output=document.createElement('canvas');output.width=c.width;output.height=c.height
+   output.getContext('2d').drawImage(image,0,0)
+   const a=document.createElement('a');a.download=sourceName.replace(/\.[^.]+$/,'')+'-camadas.png'
+   a.href=output.toDataURL();a.click()
+  }catch{message('Falha ao exportar PNG.')}finally{URL.revokeObjectURL(url)}
+ }
+
  return {ready:()=>!!stack,svg,frame:position,start,move,end,discard,clear}
 }

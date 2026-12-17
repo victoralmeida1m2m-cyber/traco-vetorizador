@@ -77,14 +77,14 @@ function queue(){
  layers.forEach(l=>{
  let original=l.color;l.color=edits.get(original)||original;let a=document.createElement('input');a.type='color';a.value=l.color;a.title='Editar cor '+l.color;a.oninput=e=>{e.stopPropagation();l.color=a.value;edits.set(original,a.value);draw()};el('swatches').append(a)
  })
- el('magic').disabled=!layers.length;draw();save.disabled=!layers.length;el('status').textContent=layers.length?'Vetor pronto':'Sem formas • ajuste os controles'
+ el('magic').disabled=!layers.length;if(magicUI.ready())return;draw();save.disabled=!layers.length;el('status').textContent=layers.length?'Vetor pronto':'Sem formas • ajuste os controles'
  }
  let img=ctx.getImageData(0,0,c.width,c.height),config={img,rebuild:el("rebuild").checked,round:el('round').checked,straight:el('straight').checked,uniform:el('uniform').checked,mono,inv:el('inv').checked,remove:el('remove').checked}
  el('settings').querySelectorAll('[type=range]').forEach(r=>config[r.id]=+r.value)
  worker.postMessage(config,[img.data.buffer])
  },150)
 }
-function fail(){el('details').textContent='Processamento interrompido.';el('status').textContent='Falha ao vetorizar';message('Tente reduzir a imagem ou a quantidade de cores.')}
+function fail(){if(magicUI.ready())return;el('details').textContent='Processamento interrompido.';el('status').textContent='Falha ao vetorizar';message('Tente reduzir a imagem ou a quantidade de cores.')}
 function svg(out=false){
  if(magicUI.ready())return magicUI.svg(out)
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+c.width+'" height="'+c.height+'" viewBox="0 0 '+c.width+' '+c.height+'"><g transform="translate(0 '+c.height+') scale('+(.1/sub)+' '+(-.1/sub)+')" fill-rule="evenodd">'+layers.map(l=>'<g '+(out?'fill="none" stroke="#5737cd" stroke-width="'+(5*sub)+'"':'fill="'+l.color+'"')+'>'+l.paths.map(d=>'<path d="'+d+'"/>').join('')+'</g>').join('')+'</g></svg>'

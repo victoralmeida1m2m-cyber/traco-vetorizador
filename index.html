@@ -1,5 +1,5 @@
-<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Traço 3.0 — Vetorizador</title>
-<link rel=stylesheet href="style.css?v=8">
+<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Traço 4.0 — Vetorizador</title>
+<link rel=stylesheet href="style.css?v=10">
 <header><strong><span><!-- @license lucide-static v1.94.0 - ISC -->
 <svg
   class="lucide lucide-pen-tool"
@@ -18,7 +18,7 @@
   <path d="m3 3 6.586 6.586" />
   <circle cx="11" cy="11" r="2" />
 </svg>
-</span>Traço 3.0</strong><small>Vetorizador</small><div class=push></div><button id=openFile><!-- @license lucide-static v1.94.0 - ISC -->
+</span>Traço 4.0</strong><small>Vetorizador</small><div class=push></div><button id=openFile><!-- @license lucide-static v1.94.0 - ISC -->
 <svg
   class="lucide lucide-upload"
   xmlns="http://www.w3.org/2000/svg"
@@ -190,7 +190,7 @@
 </svg>
 </button></div>
 <footer><span id=status></span><div class=push></div><span id=stats></span></footer></section>
-<aside><h2>Vetorização<button title="Restaurar ajustes" id=reset><!-- @license lucide-static v1.94.0 - ISC -->
+<aside><h2><span id="heading">Vetorização</span><button title="Restaurar ajustes" id=reset><!-- @license lucide-static v1.94.0 - ISC -->
 <svg
   class="lucide lucide-rotate-ccw"
   xmlns="http://www.w3.org/2000/svg"
@@ -226,9 +226,13 @@
   <path d="M20 17H4" />
 </svg>
 </button></div>
-<button id="magic" disabled><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m2 9 10-5 10 5-10 5Z M2 13l10 5 10-5 M2 17l10 5 10-5"/><path d="M19 1v6m-3-3h6"/></svg>Camadas mágicas</button>
+<div id="sourceTools"><button id="separate"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m2 10 10-5 10 5-10 5Z M2 14l10 5 10-5 M19 1v6m-3-3h6"/></svg>Camadas mágicas</button><small id="sourceNote" aria-live="polite">Separe textos, objetos e fundo da imagem original.</small></div>
+<button id="magic" disabled><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m2 9 10-5 10 5-10 5Z M2 13l10 5 10-5 M2 17l10 5 10-5"/><path d="M19 1v6m-3-3h6"/></svg>Editar camadas vetoriais</button>
 <div id="editor" hidden>
 <div class="tools"><button id="back">‹ Ajustes</button><div class="push"></div><button id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button><button id="redo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button></div>
+<div id="sourceBar" hidden><b>Camadas mágicas</b><small id="analysis"></small>
+<div class="tools"><button id="liveText">Ativar textos</button><button id="png">Baixar PNG</button></div>
+<small>O SVG inclui recortes em PNG. Ative os textos para exportá-los como texto editável.</small></div>
 <small id="guide">Arraste na arte para mover. Use Shift + clique para selecionar várias camadas.</small>
 <div class="tools"><button id="addText">＋ Texto</button><button id="group">Agrupar</button><button id="splitGroup">Separar</button></div>
 <div id="inspector" hidden>
@@ -292,4 +296,4 @@
 <div id=thickness><label title="Suaviza curvas e reconstrói ovais. Desative para letras propositalmente facetadas.">Regularizar curvas<input type=checkbox id=round checked></label><label title="Alinha retas horizontais, verticais e diagonais. Desative para fontes de cantos arredondados.">Alinhar retas<input type=checkbox id=straight checked></label><div id=inkControls><label title="Reduz sombras suaves e combina tons da mesma tinta. Desative para preservar degradês.">Uniformizar sombras<input type=checkbox id=uniform checked></label><label>Espessura <output></output></label><input id=weight type=range min=-30 max=30 value=0></div></div>
 <hr><label id=bgLabel>Remover fundo<input type=checkbox id=remove></label>
 <label>Exibir transparência<input type=checkbox id=grid></label>
-</form></aside></main><div id=toast hidden></div><script src="magic.js?v=8"></script><script src="app.js?v=8"></script></html>
+</form></aside></main><div id=toast hidden></div><script src="extract.js?v=10"></script><script src="magic.js?v=10"></script><script src="app.js?v=10"></script></html>
