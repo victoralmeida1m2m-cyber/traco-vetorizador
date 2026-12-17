@@ -1,3 +1,4 @@
+import {regularize} from './geometry.js?v=7'
 import {init,potrace} from './trace.mjs'
 export function distance(a,b){let r=a[0]-b[0],g=a[1]-b[1],v=a[2]-b[2];return r*r+g*g+v*v+.65*((r-g)**2+(g-v)**2+(v-r)**2)}
 export function nearest(p,C){
@@ -28,7 +29,7 @@ export function palette(data,n){
  }
  return C
 }
-onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove}})=>{
+onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,straight=true,round=true}})=>{
 try{
 await init()
 let {width:w,height:h,data:d}=img,C=mono?[[0,0,0]]:palette(d,n),labels=new Int16Array(w*h),border=C.map(()=>0),clear=0
@@ -38,14 +39,19 @@ for(let i=0;i<labels.length;i++){
  if(i<w||i>=w*(h-1)||i%w===0||i%w===w-1)k<0?clear++:border[k]++
 }
 let bg=remove&&!mono&&Math.max(...border)>clear?border.indexOf(Math.max(...border)):-1
-let mask=new Uint8ClampedArray(d.length).fill(255),layers=[]
+let mask=new Uint8ClampedArray(d.length).fill(255),layers=[],adjusted=0
 for(let k=0;k<C.length;k++){
  if(k===bg)continue
  for(let i=0;i<labels.length;i++)mask[i*4]=mask[i*4+1]=mask[i*4+2]=labels[i]===k?0:255
  let svg=await potrace({width:w,height:h,data:mask},{extractcolors:false,turdsize:noise,alphamax:smooth*.0134,opticurve:1,opttolerance:.02+(100-detail)*.008})
  let paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1])
+ paths=paths.map(p=>{
+  const result=regularize(p,10,straight,round,smooth,detail)
+  if(result!==p)adjusted++
+  return result
+ })
  if(paths.length)layers.push({paths,color:'#'+C[k].slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')})
 }
-postMessage({layers})
+postMessage({layers,adjusted})
 }catch(e){postMessage({error:String(e)})}
 }

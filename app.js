@@ -64,12 +64,12 @@ function queue(){
  r.previousElementSibling.lastElementChild.textContent=r.value+(['detail','smooth'].includes(r.id)?'%':r.id==='noise'?' px²':'')
  }
  timer=setTimeout(()=>{
- const current=worker=new Worker(fine?'fine.js?v=6':'worker.js',{type:'module'})
+ const current=worker=new Worker(fine?'fine.js?v=7':'worker.js?v=7',{type:'module'})
  worker.onerror=fail
  worker.onmessage=({data})=>{
  if(current!==worker)return
  current.terminate()
- el('details').textContent=!el('rebuild').checked?'Reconstrução desligada':data.rebuilt?data.rebuilt+' contornos reconstruídos':'Sem correspondência segura. Traçado mantido.'
+ el('details').textContent=(data.adjusted||0)+' formas ajustadas pela geometria'+(data.rebuilt?' · '+data.rebuilt+' por fonte':'')
  if(data.error)return fail()
  sub=data.s||1;layers=data.layers;el('swatches').replaceChildren()
  layers.forEach(l=>{
@@ -114,7 +114,7 @@ window.onresize=layout;demo();document.fonts.ready.then(layout)
 
 tabs('profiles',i=>{
  fine=!i
- el("restorePanel").hidden=!fine;el("thickness").hidden=!fine
+ el("restorePanel").hidden=!fine;el("inkControls").hidden=!fine
  el('hint').textContent=fine?'Preserva traços finos, acentos e vazados.':'Suaviza detalhes e reduz pontos isolados.'
  for(let [id,value] of Object.entries(fine?{detail:96,smooth:66,noise:0,threshold:128,weight:0}:{detail:85,smooth:72,noise:3,threshold:150}))el(id).value=value
  queue()

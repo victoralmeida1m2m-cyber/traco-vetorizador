@@ -1,7 +1,7 @@
-import {regularize} from './geometry.js?v=6'
+import {regularize} from './geometry.js?v=7'
 import {flatInks} from './shading.js'
 import {init,potrace} from './trace.mjs'
-import {palette,nearest,distance} from './worker.js?v=2'
+import {palette,nearest,distance} from './worker.js?v=7'
 
 // Select solid inks before edge blends. Retain a real intermediate ink
 // when it occurs inside flat regions, rather than just at transitions.
@@ -54,11 +54,11 @@ function raster(field,w,h,s,cut,mask){
   }
  }
 }
-self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true,round=true,rebuild=true}})=>{
+self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true,round=true,rebuild=false}})=>{
 try{
  await init()
  const restore=rebuild?(await import("./typography.js?v=6")).restore:null
- let rebuilt=0
+ let rebuilt=0,adjusted=0
  const {width:w,height:h,data:d}=img,L=w*h
  const flat=uniform&&flatInks(d,w,h,n)
  let C=mono?[[0,0,0]]:flat?.inks||inks(d,w,h,n)
@@ -104,21 +104,66 @@ try{
    paths=['M0 0H'+w*s*10+'V'+h*s*10+'H0Z']
   }else{
    for(let i=0;i<L;i++)field[i]=mono?mix[i]:(first[i]===k?mix[i]:second[i]===k?1-mix[i]:0)*d[i*4+3]/255
+   const original=round&&smooth>0&&denoise(field,w,h,Math.min(.69,smooth*.007))
    const cut=(mono?(inv?threshold/255:1-threshold/255):.5)-weight/100
-   raster(field,w,h,s,Math.max(.001,Math.min(.999,cut)),mask)
-   let svg=await potrace({width:w*s,height:h*s,data:mask},{extractcolors:false,turdsize:Math.round(noise*s*s),alphamax:smooth*.0134,opticurve:1,opttolerance:.015+(100-detail)*.008})
-   paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1])
+   async function trace(values){
+    raster(values,w,h,s,Math.max(.001,Math.min(.999,cut)),mask)
+    let svg=await potrace({width:w*s,height:h*s,data:mask},{extractcolors:false,turdsize:Math.round(noise*s*s),alphamax:smooth*.0134,opticurve:1,opttolerance:.015+(100-detail)*.008})
+    return[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1])
+   }
+   paths=await trace(field)
+   if(original){
+    // The same number of holes overall can hide a lost dot and a new
+    // opening. Compare the distribution per component as well.
+    const signature=ps=>ps.map(d=>d.match(/m/ig)?.length||0).sort((a,b)=>a-b).join(',')
+    const raw=await trace(original)
+    if(signature(raw)!==signature(paths))paths=raw
+   }
   }
-  if(k!==bg){
+  if(k!==bg||!opaque){
    const clean=restore?.(paths,10*s,w,h)||new Map()
    rebuilt+=clean.size
-   paths=paths.map((p,i)=>clean.get(i)||((straight||round)?regularize(p,10*s,straight,round,smooth):p))
+   paths=paths.map((p,i)=>{
+    if(clean.has(i))return clean.get(i)
+    const result=regularize(p,10*s,straight,round,smooth,detail)
+    if(result!==p)adjusted++
+    return result
+   })
   }
   if(paths.length){
    const layer={paths,color:'#'+C[k].slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')}
    k===bg?layers.unshift(layer):layers.push(layer)
   }
  }
- postMessage({layers,s,rebuilt})
+ postMessage({layers,s,rebuilt,adjusted})
 }catch(e){postMessage({error:String(e)})}
+}
+
+// Reduce alternating pixel noise before thresholding, without eroding
+// isolated strokes, corners or single-pixel gaps.
+function denoise(field,w,h,strength){
+ // Estimate stroke width from the coverage-to-perimeter ratio.
+ let mass=0,tv=0,rough=0
+ for(let i=w;i<field.length;i++){
+  const v=field[i]
+  mass+=v
+  tv+=Math.abs(v-field[i-1])+Math.abs(v-field[i-w])
+  if(i+w<field.length&&i%w&&i%w<w-1){
+   const ripple=(a,b)=>Math.max(0,Math.min(Math.abs(v-a),Math.abs(v-b))-Math.abs(a-b))
+   rough+=ripple(field[i-w],field[i+w])+ripple(field[i-1],field[i+1])
+  }
+ }
+ if(!tv||rough/tv<.018||Math.min(mass,field.length-mass)*2/tv<5)return
+ const src=field.slice()
+ for(let y=1;y<h-1;y++)for(let i=y*w+1;i<(y+1)*w-1;i++){
+  const v=src[i],l=src[i-1],r=src[i+1],t=src[i-w],b=src[i+w]
+  if(l===r&&t===b&&l===t&&v===t)continue
+  const a=src[i-w-1],c=src[i-w+1],d=src[i+w-1],e=src[i+w+1]
+  const gx=Math.abs(2*(r-l)+c+e-a-d),gy=Math.abs(2*(t-b)+a+c-d-e)
+  const weight=Math.min(1,Math.hypot(gx,gy)/3)*strength
+  if(Math.max(l,r)<.25&&v>.75||Math.max(t,b)<.25&&v>.75||
+     Math.min(l,r)>.75&&v<.25||Math.min(t,b)>.75&&v<.25)continue
+  field[i]=v+weight*((2*(l+r+t+b)+a+c+d+e)/12-v)
+ }
+ return src
 }
