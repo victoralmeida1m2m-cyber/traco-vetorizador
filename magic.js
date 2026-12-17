@@ -381,7 +381,10 @@ function makeLayers(){
    const output=document.createElement('canvas');output.width=c.width;output.height=c.height
    output.getContext('2d').drawImage(image,0,0)
    const a=document.createElement('a');a.download=sourceName.replace(/\.[^.]+$/,'')+'-camadas.png'
-   a.href=output.toDataURL();a.click()
+   const file=await new Promise(resolve=>output.toBlob(resolve,'image/png'))
+   if(!file)throw Error('PNG')
+   a.href=URL.createObjectURL(file);document.body.append(a);a.click();a.remove()
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }catch{message('Falha ao exportar PNG.')}finally{URL.revokeObjectURL(url)}
  }
 
