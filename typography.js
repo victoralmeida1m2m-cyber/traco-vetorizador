@@ -144,3 +144,12 @@ export function restore(paths,unit,width,height){
  }
  return out
 }
+
+// Suggestions are only shown in the editable text dialog.
+export function suggest(paths,unit){
+ if(paths.length>120)return ''
+ return paths.map((p,i)=>boxFor(p,i,unit)).filter(Boolean).sort((a,b)=>a.x-b.x).map(b=>{
+  const result=match(b)
+  return result.score>.79?result.model.char:'?'
+ }).join('')
+}

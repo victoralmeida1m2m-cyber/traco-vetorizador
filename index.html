@@ -1,5 +1,5 @@
-<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Traço 2.1 — Vetorizador</title>
-<link rel=stylesheet href="style.css?v=7">
+<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Traço 3.0 — Vetorizador</title>
+<link rel=stylesheet href="style.css?v=8">
 <header><strong><span><!-- @license lucide-static v1.94.0 - ISC -->
 <svg
   class="lucide lucide-pen-tool"
@@ -18,7 +18,7 @@
   <path d="m3 3 6.586 6.586" />
   <circle cx="11" cy="11" r="2" />
 </svg>
-</span>Traço 2.1</strong><small>Vetorizador</small><div class=push></div><button id=openFile><!-- @license lucide-static v1.94.0 - ISC -->
+</span>Traço 3.0</strong><small>Vetorizador</small><div class=push></div><button id=openFile><!-- @license lucide-static v1.94.0 - ISC -->
 <svg
   class="lucide lucide-upload"
   xmlns="http://www.w3.org/2000/svg"
@@ -226,7 +226,24 @@
   <path d="M20 17H4" />
 </svg>
 </button></div>
-<form>
+<button id="magic" disabled><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="m2 9 10-5 10 5-10 5Z M2 13l10 5 10-5 M2 17l10 5 10-5"/><path d="M19 1v6m-3-3h6"/></svg>Camadas mágicas</button>
+<div id="editor" hidden>
+<div class="tools"><button id="back">‹ Ajustes</button><div class="push"></div><button id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button><button id="redo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button></div>
+<small id="guide">Arraste na arte para mover. Use Shift + clique para selecionar várias camadas.</small>
+<div class="tools"><button id="addText">＋ Texto</button><button id="group">Agrupar</button><button id="splitGroup">Separar</button></div>
+<div id="inspector" hidden>
+<div class="tools"><input id="paint" type="color" aria-label="Cor da seleção"><input type="text" id="layerName" aria-label="Nome da camada" maxlength="64"><button id="copyLayer" title="Duplicar">Duplicar</button><button id="trash" title="Excluir" aria-label="Excluir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg></button></div>
+<div class="tools"><button id="raise">↑ Frente</button><button id="lower">↓ Atrás</button><button id="shrink" title="Reduzir">−</button><button id="grow" title="Ampliar">＋</button><button id="turn" title="Girar 15°">⟳</button></div>
+<button id="editText">Converter em texto editável</button>
+</div>
+<div id="listHead"><b id="count"></b><small>Frente → fundo</small></div><div id="stack"></div>
+</div>
+<dialog id="textBox"><form id="textForm"><h2 id="textHeading">Editar texto</h2><small id="textNote"></small>
+<label for="words">Texto</label><input type="text" id="words" required maxlength="240" autocomplete="off">
+<div class="tools"><select id="font" aria-label="Fonte"><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Courier New</option><option>Times New Roman</option><option>Impact</option></select><label>Negrito <input type="checkbox" id="bold"></label></div>
+<div class="tools"><button type="button" id="cancelText">Cancelar</button><button class="primary">Aplicar</button></div>
+</form></dialog>
+<form id="settings">
 <div class=segments id=profiles><button type=button class=active>Logos e letras</button><button type=button>Ilustração</button></div><small id=hint>Preserva traços finos, acentos e vazados.</small>
 <small id="details" aria-live="polite">Analisando contornos…</small>
 <div id="restorePanel"><label>Reconstruir texto<input type="checkbox" id="rebuild"></label><small>Opcional. Substitui letras por formas de fontes semelhantes e pode mudar a tipografia.</small></div>
@@ -275,4 +292,4 @@
 <div id=thickness><label title="Suaviza curvas e reconstrói ovais. Desative para letras propositalmente facetadas.">Regularizar curvas<input type=checkbox id=round checked></label><label title="Alinha retas horizontais, verticais e diagonais. Desative para fontes de cantos arredondados.">Alinhar retas<input type=checkbox id=straight checked></label><div id=inkControls><label title="Reduz sombras suaves e combina tons da mesma tinta. Desative para preservar degradês.">Uniformizar sombras<input type=checkbox id=uniform checked></label><label>Espessura <output></output></label><input id=weight type=range min=-30 max=30 value=0></div></div>
 <hr><label id=bgLabel>Remover fundo<input type=checkbox id=remove></label>
 <label>Exibir transparência<input type=checkbox id=grid></label>
-</form></aside></main><div id=toast hidden></div><script src="app.js?v=7"></script></html>
+</form></aside></main><div id=toast hidden></div><script src="magic.js?v=8"></script><script src="app.js?v=8"></script></html>

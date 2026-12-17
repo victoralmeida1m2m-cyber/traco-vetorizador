@@ -23,3 +23,9 @@ A correção geométrica roda nos dois perfis. Em Logos e letras, um filtro redu
 ## Teste de regressão
 
 Use Node 22.12 ou superior e instale a dependência de teste com `npm install --no-save @resvg/resvg-js`. Execute `node regression.mjs` ou `node regression.mjs ../versao-anterior` para comparar com outra pasta do projeto. Use as mesmas fontes disponíveis no sistema nas duas execuções. O teste rasteriza oito desenhos em três escalas com deslocamento horizontal periódico, verifica a contagem de contornos em ambos os perfis e mede a interseção sobre união das coberturas alfa em Logos e letras com a reconstrução por fonte desligada. A última coluna do teste de retas mostra o erro quadrático médio (raiz) da posição da borda em pixels.
+
+## Camadas mágicas • Traço 3.0
+
+Abra Camadas mágicas após vetorizar. O editor separa caminhos compostos, agrupa formas próximas na mesma linha por cor e mantém o fundo de tela inteira bloqueado quando detectado. Use Shift + clique para selecionar várias partes. Agrupar e Separar permitem ajustar os blocos. Use as setas para mover, Shift + Page Up ou Page Down para ordenar e Ctrl + Z para desfazer. A alça inferior direita redimensiona a seleção. A lista mostra primeiro as camadas da frente.
+
+A conversão para texto sugere caracteres por semelhança de contorno. Revise a sugestão e escolha uma fonte antes de aplicar. O SVG mantém grupos nomeados, transformações e textos editáveis, sem as camadas ocultas. A fonte precisa estar instalada no leitor para manter a aparência. A separação atua sobre caminhos vetoriais visíveis, sem reconstruir partes encobertas ou reconhecer semanticamente objetos em fotos. Limite de 4.000 caminhos. As edições ficam na memória da aba até a nova vetorização, importação ou recarga.

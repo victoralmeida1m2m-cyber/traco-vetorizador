@@ -36,16 +36,17 @@ function view(){
  line.style.left=split*100+'%';line.hidden=mode!==1
  document.querySelectorAll('em').forEach((a,i)=>a.hidden=mode!==1||(i?split>.82:split<.18))
  el('percent').textContent=Math.round(zoom*100)+'%'
+ magicUI.frame()
  stage.style.background=el('grid').checked?'repeating-conic-gradient(#eee 0 25%,white 0 50%) 0/20px 20px':'white'
 }
 function scale(z){zoom=Math.min(16,Math.max(1,z));view()}
 el('fit').onclick=()=>scale(1);el('more').onclick=()=>scale(zoom*1.5);el('less').onclick=()=>scale(zoom/1.5)
 stage.onwheel=e=>{e.preventDefault();scale(zoom*(e.deltaY>0?.86:1.16))}
-stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);drag={slide:line.contains(e.target)||zoom===1&&mode===1,x:e.clientX-x,y:e.clientY-y};move(e)}
-function move(e){if(!drag)return
+stage.onpointerdown=e=>{if(magicUI.start(e))return;stage.setPointerCapture(e.pointerId);drag={slide:line.contains(e.target)||zoom===1&&mode===1,x:e.clientX-x,y:e.clientY-y};move(e)}
+function move(e){if(magicUI.move(e)||!drag)return
  if(drag.slide)split=Math.max(.03,Math.min(.97,(e.clientX-stage.getBoundingClientRect().left)/stage.clientWidth))
  else{x=e.clientX-drag.x;y=e.clientY-drag.y}view()}
-stage.onpointermove=move;stage.onlostpointercapture=()=>drag=null
+stage.onpointermove=move;stage.onlostpointercapture=()=>{drag=null;magicUI.end()}
 function tabs(id,fn){let buttons=[...el(id).children];buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(a=>a.classList.toggle('active',a===b));fn(i)})}
 tabs('modes',i=>{mode=i;view()})
 tabs('types',i=>{mono=!!i;el('colors').hidden=mono;el('bgLabel').style.display=mono?'none':'';el('bw').hidden=!mono;queue()})
@@ -54,12 +55,13 @@ function load(name){
  zoom=1;split=.5;layout();queue()
 }
 function queue(){
+ magicUI.clear()
  clearTimeout(timer);worker?.terminate();worker=null;save.disabled=true;
  el('details').textContent='Analisando…'
  el('stats').textContent=''
  result.replaceChildren();layers=[];el('swatches').replaceChildren()
  el('status').textContent='Vetorizando…'
- for(let r of document.querySelectorAll('[type=range]')){
+ for(let r of el('settings').querySelectorAll('[type=range]')){
  r.style.setProperty('--pos',(r.value-r.min)/(r.max-r.min)*100+'%')
  r.previousElementSibling.lastElementChild.textContent=r.value+(['detail','smooth'].includes(r.id)?'%':r.id==='noise'?' px²':'')
  }
@@ -75,27 +77,28 @@ function queue(){
  layers.forEach(l=>{
  let original=l.color;l.color=edits.get(original)||original;let a=document.createElement('input');a.type='color';a.value=l.color;a.title='Editar cor '+l.color;a.oninput=e=>{e.stopPropagation();l.color=a.value;edits.set(original,a.value);draw()};el('swatches').append(a)
  })
- draw();save.disabled=!layers.length;el('status').textContent=layers.length?'Vetor pronto':'Sem formas • ajuste os controles'
+ el('magic').disabled=!layers.length;draw();save.disabled=!layers.length;el('status').textContent=layers.length?'Vetor pronto':'Sem formas • ajuste os controles'
  }
  let img=ctx.getImageData(0,0,c.width,c.height),config={img,rebuild:el("rebuild").checked,round:el('round').checked,straight:el('straight').checked,uniform:el('uniform').checked,mono,inv:el('inv').checked,remove:el('remove').checked}
- document.querySelectorAll('[type=range]').forEach(r=>config[r.id]=+r.value)
+ el('settings').querySelectorAll('[type=range]').forEach(r=>config[r.id]=+r.value)
  worker.postMessage(config,[img.data.buffer])
  },150)
 }
 function fail(){el('details').textContent='Processamento interrompido.';el('status').textContent='Falha ao vetorizar';message('Tente reduzir a imagem ou a quantidade de cores.')}
 function svg(out=false){
+ if(magicUI.ready())return magicUI.svg(out)
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+c.width+'" height="'+c.height+'" viewBox="0 0 '+c.width+' '+c.height+'"><g transform="translate(0 '+c.height+') scale('+(.1/sub)+' '+(-.1/sub)+')" fill-rule="evenodd">'+layers.map(l=>'<g '+(out?'fill="none" stroke="#5737cd" stroke-width="'+(5*sub)+'"':'fill="'+l.color+'"')+'>'+l.paths.map(d=>'<path d="'+d+'"/>').join('')+'</g>').join('')+'</g></svg>'
 }
-function draw(){result.innerHTML=svg(el('outline').classList.contains('active'));el('stats').textContent=layers.reduce((n,l)=>n+l.paths.length,0)+' caminhos · '+layers.length+(layers.length===1?' cor':' cores')}
+function draw(){result.innerHTML=svg(el('outline').classList.contains('active'));if(magicUI.ready()){magicUI.frame();return}el('stats').textContent=layers.reduce((n,l)=>n+l.paths.length,0)+' caminhos · '+layers.length+(layers.length===1?' cor':' cores')}
 el('outline').onclick=()=>{el('outline').classList.toggle('active');if(mode===0)el('modes').lastElementChild.click();draw()}
-$('form').oninput=e=>e.target.id==='grid'?view():queue()
-el('reset').onclick=()=>{edits.clear();$("form").reset();el('profiles').firstElementChild.click();el('types').firstElementChild.click();el('outline').classList.remove('active');view()}
+el('settings').oninput=e=>e.target.id==='grid'?view():queue()
+el('reset').onclick=()=>{if(!magicUI.discard())return;edits.clear();el('settings').reset();el('profiles').firstElementChild.click();el('types').firstElementChild.click();el('outline').classList.remove('active');view()}
 save.onclick=()=>{
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg()],{type:'image/svg+xml'}));a.download=sourceName.replace(/\.[^.]+$/,'')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function message(s){el('toast').textContent=s;el('toast').hidden=false;setTimeout(()=>el('toast').hidden=true,4500)}
 async function upload(f){
- if(!f)return
+ if(!f||!magicUI.discard())return
  let id=++seq
  try{
  if(!/^image\/(png|jpeg|webp|bmp)$/.test(f.type))throw Error()
@@ -109,8 +112,8 @@ async function upload(f){
 el('openFile').onclick=el('swap').onclick=()=>el('file').click()
 el('file').onchange=e=>{upload(e.target.files[0]);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();upload(e.dataTransfer.files[0])}
-window.onpaste=e=>upload(e.clipboardData.files[0])
-window.onresize=layout;demo();document.fonts.ready.then(layout)
+window.onpaste=e=>{if(e.clipboardData.files.length)upload(e.clipboardData.files[0])}
+const magicUI=makeLayers();window.onresize=layout;demo();document.fonts.ready.then(layout)
 
 tabs('profiles',i=>{
  fine=!i
