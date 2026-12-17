@@ -1,3 +1,4 @@
+import {regularize} from './geometry.js'
 import {flatInks} from './shading.js'
 import {init,potrace} from './trace.mjs'
 import {palette,nearest,distance} from './worker.js?v=2'
@@ -53,12 +54,16 @@ function raster(field,w,h,s,cut,mask){
   }
  }
 }
-self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform}})=>{
+self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform,straight=true}})=>{
 try{
  await init()
  const {width:w,height:h,data:d}=img,L=w*h
  const flat=uniform&&flatInks(d,w,h,n)
- const C=mono?[[0,0,0]]:flat?.inks||inks(d,w,h,n)
+ let C=mono?[[0,0,0]]:flat?.inks||inks(d,w,h,n)
+ if(uniform&&!mono&&C.length>2){
+  const hue=p=>{let lo=Math.min(...p.slice(0,3)),hi=Math.max(...p.slice(0,3));return hi-lo>45?p.slice(0,3).map(v=>(v-lo)/(hi-lo)):null}
+  C=C.filter((p,i)=>{const a=hue(p);return !a||!C.slice(0,i).some(q=>{const b=hue(q);return b&&a.every((v,j)=>Math.abs(v-b[j])<.105&&Math.abs(p[j]-q[j])<57)})})
+ }
  const luminance=p=>(.299*p[0]+.587*p[1]+.114*p[2])/255
  const paper=flat&&!flat.transparent?luminance(flat.bg):null
  const ink=flat&&flat.inks.length===2?luminance(flat.inks[1]):null
@@ -102,6 +107,7 @@ try{
    let svg=await potrace({width:w*s,height:h*s,data:mask},{extractcolors:false,turdsize:Math.round(noise*s*s),alphamax:smooth*.0134,opticurve:1,opttolerance:.015+(100-detail)*.008})
    paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1])
   }
+  if(straight&&k!==bg)paths=paths.map(p=>regularize(p,10*s))
   if(paths.length){
    const layer={paths,color:'#'+C[k].slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')}
    k===bg?layers.unshift(layer):layers.push(layer)
