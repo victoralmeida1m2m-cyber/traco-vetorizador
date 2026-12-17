@@ -1,3 +1,4 @@
+import {flatInks} from './shading.js'
 import {init,potrace} from './trace.mjs'
 import {palette,nearest,distance} from './worker.js?v=2'
 
@@ -52,10 +53,16 @@ function raster(field,w,h,s,cut,mask){
   }
  }
 }
-self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight}})=>{
+self.onmessage=async({data:{img,n,mono,inv,threshold,smooth,noise,detail,remove,weight,uniform}})=>{
 try{
  await init()
- const {width:w,height:h,data:d}=img,L=w*h,C=mono?[[0,0,0]]:inks(d,w,h,n)
+ const {width:w,height:h,data:d}=img,L=w*h
+ const flat=uniform&&flatInks(d,w,h,n)
+ const C=mono?[[0,0,0]]:flat?.inks||inks(d,w,h,n)
+ const luminance=p=>(.299*p[0]+.587*p[1]+.114*p[2])/255
+ const paper=flat&&!flat.transparent?luminance(flat.bg):null
+ const ink=flat&&flat.inks.length===2?luminance(flat.inks[1]):null
+ const normalize=mono&&paper!==null&&ink!==null&&(inv?ink-paper:paper-ink)>.22
  const s=Math.min(6,Math.max(1,Math.floor(Math.sqrt(5000000/L))))
  const first=new Int8Array(L).fill(-1),second=new Int8Array(L).fill(-1),mix=new Float32Array(L),border=C.map(()=>0)
  let clear=0,opaque=true
@@ -65,7 +72,7 @@ try{
   if(mono){
    first[i]=0
    let lum=(.299*r+.587*g+.114*b)/255
-   mix[i]=(inv?lum:1-lum)*alpha
+   mix[i]=(normalize?Math.max(0,Math.min(1,(lum-paper)/(ink-paper))):inv?lum:1-lum)*alpha
    continue
   }
   if(alpha>0&&C.length){
